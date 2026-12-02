@@ -1,0 +1,257 @@
+---
+import Base from '../layouts/Base.astro';
+import Diagnostico from '../components/Diagnostico.tsx';
+import MetricasIC from '../components/MetricasIC.tsx';
+import modelos from '../data/modelos.json';
+import { TESIS, MODELOS, TABLA9, TABLA7, MCNEMAR, DELONG, MATRICES, fmt } from '../data/tesis';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const img = (f: string) => `${base}img/${f}`;
+const m = modelos as any;
+const hp = {
+  KNN: `k = ${m.knn.k} vecinos, ponderación ${m.knn.weights === 'uniform' ? 'uniforme' : 'por distancia'}, distancia ${m.knn.p === 1 ? 'de Manhattan' : 'euclidiana'}`,
+  SVM: `kernel de base radial, C = ${fmt(m.svm.C, 0)}, γ = ${m.svm.gamma_param === 'scale' ? '«scale»' : m.svm.gamma_param}`,
+  LDA: `solucionador ${m.lda.solver}, contracción ${m.lda.shrinkage.replace('.', ',')}`,
+  NB: `suavizado de varianza ${m.nb.var_smoothing.toExponential(0).replace('e-', ' × 10⁻').replace(/(\d+)$/, (d: string) => d.split('').map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join(''))}`,
+};
+---
+<Base
+  title="Clasificador de anemia con modelos clásicos y cuánticos"
+  description="Herramienta de apoyo para clasificar anemia a partir de cuatro parámetros del hemograma con los seis modelos de la tesis (KNN, SVM, LDA, Naive Bayes, QSVM y Pegasos QSVC)."
+>
+  <!-- ============================================================ HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Tesis · {TESIS.universidad}</p>
+        <h1>Clasificación de anemia a partir del hemograma con modelos clásicos y cuánticos</h1>
+        <p class="lead">Ingresa cuatro parámetros de un hemograma y compara la respuesta de los seis modelos evaluados en la tesis: cuatro de aprendizaje automático clásico y dos de aprendizaje automático cuántico, simulados en tu navegador.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#diagnostico">Ingresar un hemograma
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#resultados">Ver los resultados de la tesis</a>
+        </div>
+        <div class="stats">
+          <div class="stat"><b>15 300</b><span>hemogramas en la población</span></div>
+          <div class="stat"><b>1 000</b><span>registros en la muestra (500 + 500)</span></div>
+          <div class="stat"><b>4</b><span>variables: HGB, RBC, MCH y MCHC</span></div>
+          <div class="stat"><b>6</b><span>modelos: 4 clásicos y 2 cuánticos</span></div>
+        </div>
+      </div>
+      <img class="hero-img" src={img('hemograma.webp')} width="640" height="589" alt="Ilustración de un tubo de ensayo con sangre, una jeringa y una gota de sangre" fetchpriority="high" />
+    </div>
+  </section>
+
+  <!-- ============================================================ DIAGNÓSTICO -->
+  <section class="block" id="diagnostico">
+    <div class="wrap">
+      <p class="eyebrow">Diagnóstico de apoyo</p>
+      <h2>Clasifica un hemograma</h2>
+      <p class="lead">Los modelos responden si el hemograma se parece más a los registros con anemia o a los registros sin anemia de la muestra de la tesis.</p>
+      <div class="callout" style="margin: 8px 0 24px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        <p><b>No reemplaza el diagnóstico médico.</b> Es una herramienta académica de apoyo: el diagnóstico y la búsqueda de la causa de la anemia corresponden al personal de salud. Los modelos se entrenaron con hemogramas de un hospital de Turquía y no se han validado con hemogramas peruanos.</p>
+      </div>
+      <Diagnostico client:load />
+    </div>
+  </section>
+
+  <!-- ============================================================ CÓMO FUNCIONA -->
+  <section class="block" id="como-funciona">
+    <div class="wrap">
+      <p class="eyebrow">Cómo funciona</p>
+      <h2>De 15 300 hemogramas a seis modelos</h2>
+      <p class="lead">La página reproduce el procedimiento de la tesis con los mismos datos, las mismas cuatro variables y la misma configuración de cada modelo.</p>
+
+      <div class="steps">
+        <article class="card step">
+          <h3>Datos</h3>
+          <p>Conjunto público <i>Anemia Disease Dataset</i> (Kilicarslan et al., 2021): 15 300 hemogramas de pacientes atendidos entre 2013 y 2018. Las cuatro etiologías de anemia se agruparon en una sola clase positiva.</p>
+          <p>Tras eliminar duplicados y valores atípicos (vallas de Tukey por clase), se sortearon con semilla fija 500 registros sin anemia y 500 con anemia.</p>
+        </article>
+        <article class="card step">
+          <h3>Selección de variables</h3>
+          <p>La información mutua ordenó los 24 parámetros por su relación con el diagnóstico y se descartaron los pares con colinealidad severa (|r| ≥ 0,85).</p>
+          <p>Se conservaron cuatro, una por qubit: <b>HGB</b>, <b>RBC</b>, <b>MCH</b> y <b>MCHC</b>. La hemoglobina concentra el 83,7 % de la entropía del diagnóstico.</p>
+        </article>
+        <article class="card step">
+          <h3>Validación</h3>
+          <p>Los seis modelos se evaluaron con validación cruzada estratificada de cinco particiones. En los clásicos, los hiperparámetros se eligieron con validación anidada.</p>
+          <p>Las diferencias se contrastaron con las pruebas de McNemar y DeLong, con corrección de Holm-Bonferroni.</p>
+        </article>
+      </div>
+
+      <div class="grid-2" style="margin-top: 32px">
+        <div>
+          <h3>Las variables seleccionadas</h3>
+          <div class="table-wrap">
+            <table>
+              <caption>Información mutua con el diagnóstico (Tabla 7, primeras posiciones)</caption>
+              <thead><tr><th>Variable</th><th class="n">MI (nats)</th><th class="n">% de H(Y)</th><th>Decisión</th></tr></thead>
+              <tbody>
+                {TABLA7.map((r) => (
+                  <tr>
+                    <td><b>{r.v}</b><br /><small>{r.nombre}</small></td>
+                    <td class="n">{fmt(r.mi, 4)}</td>
+                    <td class="n">{fmt(r.pct, 1)}</td>
+                    <td>{r.decision}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p class="nota">La información mutua es univariada: no descuenta lo que comparten las variables, por eso sus porcentajes no suman 100 %.</p>
+        </div>
+        <figure class="fig">
+          <img src={img('fig09-hemoglobina.webp')} width="1400" height="506" loading="lazy" alt="Histograma y diagrama de cajas de la hemoglobina: los pacientes sin anemia se concentran entre 12 y 17 g/dL y los pacientes con anemia entre 7,5 y 13 g/dL" />
+          <figcaption><b>Figura 9 de la tesis.</b> Distribución de la hemoglobina según la condición diagnóstica. Las dos clases solo se superponen entre 12,00 y 12,95 g/dL.</figcaption>
+        </figure>
+      </div>
+
+      <div class="grid-2" style="margin-top: 40px">
+        <div class="card">
+          <img src={img('aprendizaje-automatico.webp')} width="400" height="400" loading="lazy" alt="" style="width: 88px; margin-bottom: 12px" />
+          <h3>Modelos clásicos</h3>
+          <p>Implementados con scikit-learn. En la página se usan con los hiperparámetros que eligió la misma búsqueda de la tesis aplicada a los 1 000 registros:</p>
+          <ul>
+            <li><b>KNN</b>: {hp.KNN}.</li>
+            <li><b>SVM</b>: {hp.SVM}.</li>
+            <li><b>LDA</b>: {hp.LDA}.</li>
+            <li><b>Naive Bayes</b>: {hp.NB}.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <img src={img('microchip-cuantico.webp')} width="560" height="480" loading="lazy" alt="" style="width: 100px; margin-bottom: 12px" />
+          <h3>Modelos cuánticos</h3>
+          <p>Cada variable se lleva a un ángulo entre 0 y π y se codifica en un qubit con el circuito <b>ZZFeatureMap</b> (cuatro qubits, una repetición, entrelazamiento lineal; 17 compuertas y profundidad 11). La similitud entre dos hemogramas es la fidelidad entre sus estados cuánticos.</p>
+          <p>La <b>QSVM</b> (C = 50) y <b>Pegasos QSVC</b> (C = 100, 1 000 iteraciones) se ajustaron con la matriz de fidelidad de 1 000 × 1 000 que se calculó en la tesis. En tu navegador se simula el mismo circuito para comparar el hemograma ingresado con los registros de la muestra.</p>
+        </div>
+      </div>
+
+      <figure class="fig" style="margin-top: 24px">
+        <img src={img('fig10-circuito.webp')} width="1600" height="402" loading="lazy" alt="Circuito de cuatro qubits: compuertas de Hadamard, compuertas de fase con los valores de las variables y compuertas CNOT entre qubits vecinos" />
+        <figcaption><b>Figura 10 de la tesis.</b> Circuito del mapa de características de cuatro qubits: cuatro compuertas de Hadamard, siete de fase y seis CNOT.</figcaption>
+      </figure>
+
+      <details class="acc" style="margin-top: 24px">
+        <summary>Cómo se llevaron los modelos de la tesis a esta página</summary>
+        <div class="acc-body">
+          <p>Los notebooks de la tesis estiman el desempeño con validación cruzada y no guardan un modelo final. Para esta página se ajustó cada modelo una sola vez con los 1 000 registros de la muestra, con la misma configuración de la tesis, y se exportaron sus parámetros. Las métricas que se muestran son las de la tesis (validación cruzada), no las de estos modelos finales.</p>
+          <p>Los modelos cuánticos reutilizan la matriz de fidelidad que se calculó en la tesis; no se volvió a simular el kernel. Para clasificar un hemograma nuevo, la página calcula su fidelidad con los registros de la muestra simulando el vector de estado del circuito (16 amplitudes). En la tesis cada fidelidad se estimó con 1 024 mediciones; la diferencia media entre ambas es de {fmt(m.cuantico.dif_kernel_media, 4)}. Si activas la opción de 1 024 mediciones, la página también simula ese muestreo.</p>
+          <p>Antes de publicar se comprobó que las predicciones de la página coinciden con las de scikit-learn y Qiskit en 300 hemogramas de prueba (diferencias menores que 10⁻⁶).</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============================================================ RESULTADOS -->
+  <section class="block" id="resultados">
+    <div class="wrap">
+      <p class="eyebrow">Resultados de la tesis</p>
+      <h2>Los modelos clásicos superaron a los cuánticos</h2>
+      <p class="lead">Los cuatro modelos clásicos ocuparon los primeros lugares en las cinco métricas. Ambos modelos cuánticos superaron el criterio de desempeño aceptable (0,80), pero quedaron por debajo de cada modelo clásico.</p>
+
+      <MetricasIC client:visible />
+
+      <div class="table-wrap" style="margin-top: 24px">
+        <table>
+          <caption>Tabla 9: desempeño por validación cruzada estratificada de cinco particiones (media ± DE)</caption>
+          <thead><tr><th>Modelo</th><th class="n">Exactitud</th><th class="n">Precisión</th><th class="n">Sensibilidad</th><th class="n">Puntuación F1</th><th class="n">AUC</th></tr></thead>
+          <tbody>
+            {MODELOS.map((mod) => {
+              const t = TABLA9[mod.id];
+              return (
+                <tr>
+                  <td><span class={`dot ${mod.paradigma}`} aria-hidden="true"></span> <b>{mod.sigla}</b><br /><small>{mod.nombre}</small></td>
+                  {(['exactitud', 'precision', 'sensibilidad', 'f1', 'auc'] as const).map((k) => <td class="n">{fmt(t[k][0])} ± {fmt(t[k][1])}</td>)}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display: grid; gap: 24px; margin-top: 32px">
+        <div class="table-wrap">
+          <table>
+            <caption>Tabla 12: prueba de McNemar</caption>
+            <thead><tr><th>Comparación</th><th class="n">Acierta solo el cuántico</th><th class="n">Acierta solo el clásico</th><th class="n">χ²</th><th class="n">p (Holm)</th></tr></thead>
+            <tbody>
+              {MCNEMAR.map((r) => <tr><td>{r.par}</td><td class="n">{r.q}</td><td class="n">{r.c}</td><td class="n">{fmt(r.chi2, 3)}</td><td class="n">{r.p}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption>Tabla 13: prueba de DeLong (AUC)</caption>
+            <thead><tr><th>Comparación</th><th class="n">Dif. AUC</th><th class="n">IC 95 %</th><th class="n">z</th></tr></thead>
+            <tbody>
+              {DELONG.map((r) => <tr><td>{r.par}</td><td class="n">{fmt(r.dif)}</td><td class="n">[{fmt(r.ic[0])}; {fmt(r.ic[1])}]</td><td class="n">{fmt(r.z, 3)}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="nota">En las 16 contrastaciones pareadas, la diferencia fue estadísticamente significativa (α = 0,05 con corrección de Holm-Bonferroni) y siempre a favor del modelo clásico. En DeLong todos los valores p fueron menores que 0,001.</p>
+
+      <div class="grid-2" style="margin-top: 32px">
+        <figure class="fig">
+          <img src={img('fig22-roc.webp')} width="1000" height="873" loading="lazy" alt="Curvas ROC de los seis modelos: las de los modelos clásicos quedan por encima de las de los cuánticos" />
+          <figcaption><b>Figura 22 de la tesis.</b> Curvas ROC de los seis modelos evaluados.</figcaption>
+        </figure>
+        <figure class="fig">
+          <img src={img('fig23-matrices.webp')} width="1500" height="919" loading="lazy" alt="Matrices de confusión de los seis modelos sobre las 1 000 predicciones fuera de partición" />
+          <figcaption><b>Figura 23 de la tesis.</b> Matrices de confusión de los seis modelos. Falsos negativos: {MODELOS.map((mod) => `${mod.sigla} ${MATRICES[mod.id][2]}`).join(', ')}.</figcaption>
+        </figure>
+      </div>
+
+      <h3 style="margin-top: 40px">Conclusiones</h3>
+      <div class="steps">
+        <article class="card step"><h3>Variables</h3><p>HGB, RBC, MCH y MCHC fueron las variables más relevantes. La hemoglobina ocupó el primer lugar en información mutua (0,5485 nats), correlación biserial (−0,777) e importancia relativa (66,6 %).</p></article>
+        <article class="card step"><h3>Desempeño</h3><p>KNN alcanzó la mayor exactitud (0,931 ± 0,019; AUC 0,982). Entre los cuánticos, Pegasos QSVC (0,894) superó a la QSVM (0,876); ambos superaron el criterio de 0,80.</p></article>
+        <article class="card step"><h3>Comparación</h3><p>En la muestra analizada y en simulación, cada modelo clásico superó a cada modelo cuántico, sin evidencia de ventaja cuántica para este problema tabular de baja dimensión.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ USO RESPONSABLE -->
+  <section class="block" id="uso-responsable">
+    <div class="wrap grid-2">
+      <div>
+        <p class="eyebrow">Uso responsable</p>
+        <h2>Una herramienta de apoyo, no un diagnóstico</h2>
+        <p>Si se implementara en el Perú, un clasificador de este tipo serviría para la detección temprana: podría aplicarse a cada hemograma automatizado y alertar sobre los casos con probable anemia para que el personal de salud confirme el diagnóstico, estudie su causa e inicie el tratamiento (Sutton et al., 2020).</p>
+        <ul>
+          <li><b>Altitud.</b> La hemoglobina aumenta con la altitud de residencia. Los modelos se entrenaron con hemogramas de una población que no reside a gran altitud, por eso la página resta el ajuste de la OMS (2024) antes de clasificar. En Puno, ese ajuste cambió la prevalencia acumulada de anemia en niños de 6 a 35 meses de 73,8 % a 47,2 % (Campos-Sánchez et al., 2025).</li>
+          <li><b>Población.</b> Los datos provienen de un hospital de Turquía. Antes de usarse con pacientes peruanos, el modelo debe validarse o reentrenarse con hemogramas locales.</li>
+          <li><b>Muestra.</b> Los resultados describen el desempeño en los 1 000 registros analizados (muestreo no probabilístico por conveniencia) y no se generalizan a la población.</li>
+          <li><b>Límite de las cuatro variables.</b> El 12,6 % de los pacientes con anemia de la muestra tenía la hemoglobina en el rango normal; ningún clasificador con estas cuatro variables puede detectarlos con seguridad.</li>
+          <li><b>Simulación.</b> Los modelos cuánticos se ejecutaron en simulación clásica, no en un procesador cuántico real.</li>
+        </ul>
+      </div>
+      <img src={img('apoyo-tamizaje.webp')} width="720" height="480" loading="lazy" alt="Ilustración de una persona junto a un dispositivo de monitoreo de salud" style="max-width: min(460px, 100%); margin: 24px auto 0" />
+    </div>
+  </section>
+
+  <footer class="site-footer" slot="footer">
+    <div class="wrap grid-2">
+      <div>
+        <h3>Sobre la tesis</h3>
+        <p><i>{TESIS.titulo}</i>.</p>
+        <p>Tesista: {TESIS.autor}<br />Asesor: {TESIS.asesor}<br />{TESIS.escuela}, {TESIS.universidad}, Puno.<br />Sustentada el {TESIS.sustentacion}.</p>
+        <p><a href="https://github.com/jkenyhy/diagnostico-anemia-qml">Código fuente de esta página</a></p>
+      </div>
+      <div>
+        <h3>Referencias</h3>
+        <ul class="refs">
+          <li>Campos-Sánchez, M., Cordero-Muñoz, L., Velásquez-Hurtado, E., Baiocchi-Ureta, N., Miranda-Cuadros, M., Sánchez-Griñán, M. I. y Valdivia-Miranda, W. (2025). Nueva directriz de la Organización Mundial de la Salud sobre los puntos de corte de anemia: implicancias en niños de 6-35 meses de Perú. <i>Revista Peruana de Medicina Experimental y Salud Pública, 42</i>(2), 115–125. <a href="https://doi.org/10.17843/rpmesp.2025.422.14028">https://doi.org/10.17843/rpmesp.2025.422.14028</a></li>
+          <li>Havlíček, V., Córcoles, A. D., Temme, K., Harrow, A. W., Kandala, A., Chow, J. M. y Gambetta, J. M. (2019). Supervised learning with quantum-enhanced feature spaces. <i>Nature, 567</i>(7747), 209–212. <a href="https://doi.org/10.1038/s41586-019-0980-2">https://doi.org/10.1038/s41586-019-0980-2</a></li>
+          <li>Kilicarslan, S., Celik, M. y Sahin, Ş. (2021). Hybrid models based on genetic algorithm and deep learning algorithms for nutritional anemia disease classification. <i>Biomedical Signal Processing and Control, 63</i>, 102231. <a href="https://doi.org/10.1016/j.bspc.2020.102231">https://doi.org/10.1016/j.bspc.2020.102231</a></li>
+          <li>Pasricha, S. R., Rogers, L., Branca, F. y Garcia-Casal, M. N. (2024). Measuring haemoglobin concentration to define anaemia: WHO guidelines. <i>The Lancet, 403</i>(10440), 1963–1966. <a href="https://doi.org/10.1016/S0140-6736(24)00502-6">https://doi.org/10.1016/S0140-6736(24)00502-6</a></li>
+          <li>Sutton, R. T., Pincock, D., Baumgart, D. C., Sadowski, D. C., Fedorak, R. N. y Kroeker, K. I. (2020). An overview of clinical decision support systems: Benefits, risks, and strategies for success. <i>npj Digital Medicine, 3</i>(1), 17. <a href="https://doi.org/10.1038/s41746-020-0221-y">https://doi.org/10.1038/s41746-020-0221-y</a></li>
+          <li>World Health Organization. (2024). <i>Guideline on haemoglobin cutoffs to define anaemia in individuals and populations</i>. World Health Organization. ISBN 978-92-4-008854-2 (Tabla 2: puntos de corte; Tabla 4: ajuste por altitud).</li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</Base>
